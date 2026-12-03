@@ -1,1 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JS Console Menu</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 20px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #121316;
+      color: #e4e6eb;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #2a2d35;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+    .status {
+      font-size: 0.9rem;
+      color: #9aa0a6;
+      margin-top: 4px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid #3a3f4b;
+      background: #22252d;
+      color: #e4e6eb;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover {
+      background: #2e323d;
+      border-color: #525866;
+    }
+    .btn-primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #1d4ed8;
+    }
+    .btn-copy.copied {
+      background: #16a34a;
+      border-color: #22c55e;
+      color: #fff;
+    }
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: #1b1d23;
+      border: 1px solid #2a2d35;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+    }
+    .file-name {
+      font-weight: 600;
+      font-size: 1rem;
+      word-break: break-all;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .code-wrap {
+      display: none;
+      border-top: 1px solid #2a2d35;
+      background: #0e1014;
+      padding: 14px 16px;
+      overflow-x: auto;
+    }
+    .code-wrap.open {
+      display: block;
+    }
+    pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      color: #a5f3fc;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .empty {
+      text-align: center;
+      padding: 48px 20px;
+      background: #1b1d23;
+      border: 1px dashed #3a3f4b;
+      border-radius: 8px;
+      color: #9aa0a6;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>JS Console Snippets</h1>
+        <div class="status" id="status">Checking for lines/ folder...</div>
+      </div>
+      <div>
+        <input type="file" id="folderInput" webkitdirectory multiple hidden />
+        <button class="btn-primary" id="pickBtn">📁 Select Folder</button>
+      </div>
+    </header>
 
+    <div class="list" id="list"></div>
+  </div>
+
+  <script>
+    const listEl = document.getElementById('list');
+    const statusEl = document.getElementById('status');
+    const folderInput = document.getElementById('folderInput');
+    const pickBtn = document.getElementById('pickBtn');
+
+    pickBtn.addEventListener('click', () => folderInput.click());
+
+    async function copyCode(text, btn) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      const prev = btn.textContent;
+      btn.textContent = 'Copied! ✓';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = prev;
+        btn.classList.remove('copied');
+      }, 1500);
+    }
+
+    function renderList(files) {
+      listEl.innerHTML = '';
+      if (!files.length) {
+        statusEl.textContent = 'No .txt files found in lines/';
+        listEl.innerHTML = '<div class="empty">No <code>.txt</code> files found. Put some inside your <code>lines</code> folder and reload!</div>';
+        return;
+      }
+
+      statusEl.textContent = `${files.length} script${files.length === 1 ? '' : 's'} loaded`;
+
+      files.forEach(file => {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const header = document.createElement('div');
+        header.className = 'card-header';
+
+        const title = document.createElement('div');
+        title.className = 'file-name';
+        title.textContent = file.name;
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.textContent = 'Show Code';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.textContent = 'Copy All';
+        copyBtn.className = 'btn-copy btn-primary';
+        copyBtn.addEventListener('click', () => copyCode(file.code, copyBtn));
+
+        const codeWrap = document.createElement('div');
+        codeWrap.className = 'code-wrap';
+        const pre = document.createElement('pre');
+        pre.textContent = file.code;
+        codeWrap.appendChild(pre);
+
+        toggleBtn.addEventListener('click', () => {
+          const isOpen = codeWrap.classList.toggle('open');
+          toggleBtn.textContent = isOpen ? 'Hide Code' : 'Show Code';
+        });
+
+        actions.append(toggleBtn, copyBtn);
+        header.append(title, actions);
+        card.append(header, codeWrap);
+        listEl.appendChild(card);
+      });
+    }
+
+    // 1. Try automatic detection (works when opened via a local server like VS Code Live Server or Python)
+    async function tryAutoLoad() {
+      try {
+        const res = await fetch('./lines/');
+        if (!res.ok) throw new Error();
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const links = [...doc.querySelectorAll('a')]
+          .map(a => a.getAttribute('href'))
+          .filter(href => href && href.toLowerCase().endsWith('.txt'));
+
+        if (!links.length) throw new Error();
+
+        const files = await Promise.all(links.map(async href => {
+          const name = decodeURIComponent(href.split('/').pop());
+          const url = href.startsWith('http') || href.startsWith('/')
+            ? href
+            : `./lines/${href.replace(/^\.\//, '')}`;
+          const r = await fetch(url);
+          return { name, code: await r.text() };
+        }));
+
+        files.sort((a, b) => a.name.localeCompare(b.name));
+        renderList(files);
+      } catch {
+        // Browsers block automatic folder scanning on file:// URLs for security
+        statusEl.textContent = 'Click "Select Folder" to load your lines/ folder';
+        listEl.innerHTML = '<div class="empty">Browser security blocks automatic folder scanning when opened directly from your desktop.<br><br>Click <strong>📁 Select Folder</strong> above and pick your folder (or the <code>lines</code> folder).</div>';
+      }
+    }
+
+    // 2. Manual folder picker fallback (works anywhere, including double-clicking index.html)
+    folderInput.addEventListener('change', async e => {
+      const allFiles = [...e.target.files];
+      const inLines = allFiles.filter(f =>
+        f.webkitRelativePath.toLowerCase().includes('/lines/') &&
+        f.name.toLowerCase().endsWith('.txt')
+      );
+      const targetFiles = inLines.length
+        ? inLines
+        : allFiles.filter(f => f.name.toLowerCase().endsWith('.txt'));
+
+      targetFiles.sort((a, b) => a.name.localeCompare(b.name));
+      const loaded = await Promise.all(targetFiles.map(async f => ({
+        name: f.name,
+        code: await f.text()
+      })));
+      renderList(loaded);
+    });
+
+    tryAutoLoad();
+  </script>
+</body>
+</html>
