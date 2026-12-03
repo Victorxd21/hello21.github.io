@@ -1,0 +1,116 @@
+(function () {
+  const FRAMES = 24;
+  const MW = 240, MH = 140;
+
+  // Pre-generate 24 pixel-dust masks once (left-to-right weighted)
+  const maskCanvases = Array.from({ length: FRAMES }, () => {
+    const c = document.createElement('canvas');
+    c.width = MW; c.height = MH;
+    return c;
+  });
+  const maskCtxs = maskCanvases.map(c => c.getContext('2d'));
+  const maskImgs = maskCtxs.map(ctx => ctx.createImageData(MW, MH));
+
+  for (let x = 0; x < MW; x++) {
+    for (let y = 0; y < MH; y++) {
+      const idx = (y * MW + x) * 4;
+      const t = x / MW + (Math.random() - 0.5) * 0.45;
+      const f = Math.max(0, Math.min(FRAMES - 1, Math.floor(t * FRAMES)));
+      const d = maskImgs[f].data;
+      d[idx] = d[idx + 1] = d[idx + 2] = d[idx + 3] = 255;
+    }
+  }
+  const maskUrls = maskCanvases.map((c, i) => {
+    maskCtxs[i].putImageData(maskImgs[i], 0, 0);
+    return c.toDataURL();
+  });
+
+  const copyStyles = (src, dst) => {
+    const cs = getComputedStyle(src);
+    let text = '';
+    for (let i = 0; i < cs.length; i++) {
+      const prop = cs[i];
+      text += `${prop}:${cs.getPropertyValue(prop)};`;
+    }
+    dst.style.cssText = text;
+    for (let i = 0; i < src.children.length; i++) {
+      if (dst.children[i]) copyStyles(src.children[i], dst.children[i]);
+    }
+  };
+
+  const blowAway = (layer, i) => {
+    const angle = (Math.random() - 0.5) * 20;
+    const dx = 45 + Math.random() * 115;
+    const dy = -25 - Math.random() * 90;
+    layer.animate([
+      { transform: 'translate(0, 0) rotate(0deg)', opacity: 1, filter: 'blur(0px)' },
+      { transform: `translate(${dx}px, ${dy}px) rotate(${angle}deg)`, opacity: 0, filter: 'blur(1.5px)' }
+    ], {
+      duration: 1100 + Math.random() * 500,
+      delay: (i / FRAMES) * 600,
+      easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+      fill: 'forwards'
+    }).onfinish = () => layer.remove();
+  };
+
+  document.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.target;
+    if (el === document.body || el === document.documentElement || el.dataset.snapped) return;
+    el.dataset.snapped = '1';
+
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const isCanvasOrVideo = el.tagName === 'VIDEO' || el.tagName === 'CANVAS';
+    let template;
+
+    if (!isCanvasOrVideo) {
+      template = el.cloneNode(true);
+      copyStyles(el, template);
+      if (getComputedStyle(el).display === 'inline') template.style.display = 'inline-block';
+      Object.assign(template.style, {
+        position: 'fixed',
+        left: rect.left + 'px',
+        top: rect.top + 'px',
+        width: rect.width + 'px',
+        height: rect.height + 'px',
+        margin: '0',
+        transform: 'none',
+        pointerEvents: 'none',
+        zIndex: '999999',
+        transition: 'none',
+        animation: 'none'
+      });
+    }
+
+    el.style.opacity = '0';
+    el.style.pointerEvents = 'none';
+
+    for (let i = 0; i < FRAMES; i++) {
+      let layer;
+      if (isCanvasOrVideo) {
+        layer = document.createElement('canvas');
+        layer.width = Math.ceil(rect.width);
+        layer.height = Math.ceil(rect.height);
+        const ctx = layer.getContext('2d');
+        ctx.drawImage(el, 0, 0, layer.width, layer.height);
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.drawImage(maskCanvases[i], 0, 0, layer.width, layer.height);
+        layer.style.cssText = `position:fixed; left:${rect.left}px; top:${rect.top}px; width:${rect.width}px; height:${rect.height}px; pointer-events:none; z-index:999999;`;
+      } else {
+        layer = template.cloneNode(true);
+        const url = `url("${maskUrls[i]}")`;
+        layer.style.webkitMaskImage = url;
+        layer.style.maskImage = url;
+        layer.style.webkitMaskSize = '100% 100%';
+        layer.style.maskSize = '100% 100%';
+        layer.style.webkitMaskRepeat = 'no-repeat';
+        layer.style.maskRepeat = 'no-repeat';
+      }
+      document.body.appendChild(layer);
+      blowAway(layer, i);
+    }
+  }, true);
+})();
